@@ -9,19 +9,30 @@ object BleClassifier {
     const val REMOTE_ID_UUID = "fffa"
     private const val APPLE = 0x004C
     private const val MICROSOFT = 0x0006
+    private const val SAMSUNG = 0x0075
     const val FAST_PAIR_UUID = "fe2c"
 
     /**
-     * Which "pairing pop-up" family an advertisement belongs to, or null. Real devices send these rarely and from one address;
-     * a flood from many addresses is what the SpamDetector looks for. Apple 0x07 = Proximity Pairing (AirPods-style pop-up),
-     * 0x0F = Nearby Action (setup pop-ups); Google Fast Pair = service data 0xFE2C; Windows Swift Pair = Microsoft beacon 0x03.
+     * Which "pairing pop-up" family an advertisement belongs to, or null. Real devices send these rarely;
+     * a flood from many addresses is what the SpamDetector looks for. Apple 0x07 = Proximity Pairing (AirPods),
+     * 0x0F = Nearby Action (setup pop-ups); Google Fast Pair = service data 0xFE2C; Windows Swift Pair =
+     * Microsoft manufacturer data starting 03 00; Samsung Easy Pairing (Galaxy Buds/Watch setup pop-ups) =
+     * Samsung manufacturer data starting 0x42.
      */
     fun spamFamily(mfr: Map<Int, ByteArray>, sd: Map<String, ByteArray>): String? {
         mfr[APPLE]?.let { a ->
-            if (a.isNotEmpty()) when (a[0].toInt() and 0xFF) { 0x07 -> return "Apple pairing pop-up"; 0x0F -> return "Apple setup pop-up" }
+            if (a.isNotEmpty()) when (a[0].toInt() and 0xFF) {
+                0x07 -> return "Apple pairing pop-up"
+                0x0F -> return "Apple setup pop-up"
+            }
         }
         if (sd.keys.any { shortUuid(it) == FAST_PAIR_UUID }) return "Google Fast Pair pop-up"
-        mfr[MICROSOFT]?.let { m -> if (m.size >= 2 && m[0].toInt() == 0x03 && m[1].toInt() == 0x00) return "Windows Swift Pair pop-up" }
+        mfr[MICROSOFT]?.let { m ->
+            if (m.size >= 2 && m[0].toInt() == 0x03 && m[1].toInt() == 0x00) return "Windows Swift Pair pop-up"
+        }
+        mfr[SAMSUNG]?.let { s ->
+            if (s.isNotEmpty() && (s[0].toInt() and 0xFF) == 0x42) return "Samsung pairing pop-up"
+        }
         return null
     }
 
